@@ -18,7 +18,6 @@ import { FieldMap } from './FieldMap'
 import { IssuesDesk } from './IssuesDesk'
 import { PlansDesk } from './PlansDesk'
 import { Er7206LocalDesk } from './Er7206LocalDesk'
-import { NetworkDesk } from './NetworkDesk'
 import { SettingsDesk } from './SettingsDesk'
 import { OutletsDesk } from './OutletsDesk'
 import { POS_WEB_URL } from './lib/admin'
@@ -323,7 +322,6 @@ function Shell({
         <NavLink to="/plans">Plans</NavLink>
         {owner && (
           <>
-            <NavLink to="/network">Network</NavLink>
             <NavLink to="/er7206-local">ER7206 (local users)</NavLink>
             <NavLink to="/settings">Settings</NavLink>
           </>
@@ -364,7 +362,7 @@ function Shell({
             element={<PlansDesk plans={plans} customers={customers} now={now} renewalWarnDays={warnDays} />}
           />
           <Route path="/outlets" element={<OutletsDesk />} />
-          <Route path="/network" element={owner ? <NetworkDesk customers={customers} /> : <Navigate to="/outlets" replace />} />
+          <Route path="/network" element={<Navigate to="/" replace />} />
           <Route path="/er7206-local" element={owner ? <Er7206LocalDesk customers={customers} /> : <Navigate to="/outlets" replace />} />
           <Route path="/settings" element={owner ? <SettingsDesk org={org} customers={customers} /> : <Navigate to="/outlets" replace />} />
           <Route path="/account" element={user ? <AccountSecurity user={user} /> : <Navigate to="/" replace />} />
