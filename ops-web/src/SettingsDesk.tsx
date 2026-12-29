@@ -3,14 +3,19 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { DEFAULT_ORG_SETTINGS, DEFAULT_QBO_STATUS, QBO_REDIRECT_URI, type Customer, type OrgSettings, type QboEnvironment, type QboPublicStatus } from './lib/types'
 import * as repo from './lib/repo'
 import { AccountsDesk } from './AccountsDesk'
+import { AccountSecurity } from './AccountSecurity'
+import { useAuth } from './lib/authContext'
 
 const RESET_PHRASE = 'RESET GLOBALNETWORK'
-type SettingsTab = 'roles' | 'desk' | 'tidy'
+type SettingsTab = 'roles' | 'desk' | 'tidy' | 'account'
 
 export function SettingsDesk({ org, customers = [] }: { org: OrgSettings | null; customers?: Customer[] }) {
   const [params, setParams] = useSearchParams()
+  const { user } = useAuth()
   const tab: SettingsTab =
-    params.get('tab') === 'roles' || params.get('tab') === 'tidy' ? (params.get('tab') as SettingsTab) : 'desk'
+    params.get('tab') === 'roles' || params.get('tab') === 'tidy' || params.get('tab') === 'account'
+      ? (params.get('tab') as SettingsTab)
+      : 'desk'
   const setTab = (next: SettingsTab) => {
     const copy = new URLSearchParams(params)
     if (next === 'desk') copy.delete('tab')
@@ -191,12 +196,17 @@ export function SettingsDesk({ org, customers = [] }: { org: OrgSettings | null;
           Tidy up
           {duplicateExtras > 0 && <span className="nav-count hot">{duplicateExtras}</span>}
         </button>
+        <button type="button" className={`chip ${tab === 'account' ? 'is-on' : ''}`} onClick={() => setTab('account')}>
+          Account / Security
+        </button>
       </div>
 
       {err && <p className="fail">{err}</p>}
       {msg && <p className="ok-text">{msg}</p>}
 
       {tab === 'roles' && <AccountsDesk embedded />}
+
+      {tab === 'account' && user && <AccountSecurity user={user} />}
 
       {tab === 'desk' && (
       <>

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useAuth } from '@desk/lib/authContext'
 import { consumeGoogleAuthError, googleAuthErrorMessage } from '@desk/lib/googleAuth'
+import { PASSWORD_RESET_SENT, passwordLoginErrorMessage, passwordResetErrorMessage } from '@desk/lib/passwordAuth'
+import { auth } from '@desk/lib/firebase'
 import * as repo from '@desk/lib/repo'
 import { daysLeft, formatEc } from '@desk/lib/repo'
 import { fmtDate, remainingLabel } from '@desk/lib/desk'
@@ -39,7 +41,7 @@ function readSite(): Site | null {
 }
 
 export default function App() {
-  const { configured, user, loading, linking, canPos, deskRole, member, linkError, signIn, signInWithGoogle, signOut } =
+  const { configured, user, loading, linking, canPos, deskRole, member, linkError, signIn, signInWithGoogle, sendPasswordReset, signOut } =
     useAuth()
   if (!configured) {
     return (
@@ -64,7 +66,7 @@ export default function App() {
       </div>
     )
   }
-  if (!user) return <Login signIn={signIn} signInWithGoogle={signInWithGoogle} />
+  if (!user) return <Login signIn={signIn} signInWithGoogle={signInWithGoogle} sendPasswordReset={sendPasswordReset} />
   if (linking && !canPos) {
     return (
       <div className="gate">
@@ -110,24 +112,60 @@ export default function App() {
 function Login({
   signIn,
   signInWithGoogle,
+  sendPasswordReset,
 }: {
   signIn: (e: string, p: string) => Promise<void>
   signInWithGoogle: () => Promise<void>
+  sendPasswordReset: (email: string) => Promise<void>
 }) {
   const [email, setEmail] = useState('neuereatec@gmail.com')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(() => consumeGoogleAuthError())
-  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [pending, setPending] = useState<null | 'password' | 'google' | 'reset'>(null)
+  const busy = pending !== null
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    setBusy(true)
+    setPending('password')
     setError(null)
+    setNotice(null)
     try {
       await signIn(email.trim(), password)
     } catch (err) {
+      try {
+        setError(await passwordLoginErrorMessage(err, auth, email.trim()))
+      } catch {
+        setError('Email and password sign-in failed. Try again, or use Forgot password / Set a password.')
+      }
+    } finally {
+      setPending(null)
+    }
+  }
+  const onReset = async () => {
+    setPending('reset')
+    setError(null)
+    setNotice(null)
+    try {
+      await sendPasswordReset(email.trim())
+      setNotice(PASSWORD_RESET_SENT)
+    } catch (err) {
+      const friendly = passwordResetErrorMessage(err)
+      if (friendly === PASSWORD_RESET_SENT) setNotice(friendly)
+      else setError(friendly)
+    } finally {
+      setPending(null)
+    }
+  }
+  const onGoogle = async () => {
+    setPending('google')
+    setError(null)
+    setNotice(null)
+    try {
+      await signInWithGoogle()
+    } catch (err) {
       setError(googleAuthErrorMessage(err))
     } finally {
-      setBusy(false)
+      setPending(null)
     }
   }
   return (
@@ -140,22 +178,15 @@ function Login({
         <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <input type="password" required minLength={6} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
         {error && <p className="fail">{error}</p>}
+        {notice && <p className="muted">{notice}</p>}
         <button className="btn primary" type="submit" disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
+          {pending === 'password' ? 'Signing in…' : 'Sign in'}
         </button>
-        <button
-          className="btn ghost"
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true)
-            setError(null)
-            void signInWithGoogle()
-              .catch((err) => setError(googleAuthErrorMessage(err)))
-              .finally(() => setBusy(false))
-          }}
-        >
-          Continue with Google
+        <button className="btn ghost" type="button" disabled={busy} onClick={() => void onReset()}>
+          {pending === 'reset' ? 'Sending password email…' : 'Forgot password / Set a password'}
+        </button>
+        <button className="btn ghost" type="button" disabled={busy} onClick={() => void onGoogle()}>
+          {pending === 'google' ? 'Opening Google…' : 'Continue with Google'}
         </button>
       </form>
     </div>

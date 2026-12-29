@@ -436,6 +436,7 @@ class _GateState extends State<Gate> {
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => SettingsScreen(
+              api: api,
               account: account!,
               onPaymentHistory: () {
                 Navigator.of(context).push(

@@ -143,6 +143,17 @@ p.fail { padding: 0.7rem 0.85rem; border-radius: 12px; }
   backdrop-filter: blur(16px);
 }
 .auth-logo { border-radius: 50%; }
+.auth-text-btn {
+  background: none;
+  border: 0;
+  color: var(--cyan);
+  cursor: pointer;
+  padding: 0.15rem 0;
+  font-weight: 650;
+  text-align: center;
+}
+.auth-card .ok-text { margin: 0; }
+.auth-card .card { margin-top: 0.4rem; }
 .auth-card input, .search, label input, label select, label textarea, .composer input, .form-row input, .form-row select, .form-row textarea {
   width: 100%; padding: 0.75rem 0.85rem; border-radius: 12px;
   border: 1px solid var(--line); background: rgba(255,255,255,0.05); color: #fff;

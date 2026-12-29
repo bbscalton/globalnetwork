@@ -15,6 +15,8 @@ import {
 import { auth, FIREBASE_CONFIGURED } from './firebase'
 import { isProjectAdmin, ORG_ID } from './admin'
 import { signInWithGoogle as googleSignIn } from './googleAuth'
+import { sendDeskPasswordReset } from './passwordAuth'
+import { withAuthTimeout } from './authTimeout'
 import { linkDeskAccount, observeDeskMember, registerOwnerDevice } from './repo'
 import type { DeskMember, DeskRole } from './types'
 
@@ -33,6 +35,7 @@ type AuthContextValue = {
   orgId: string
   signIn: (email: string, password: string) => Promise<void>
   signInWithGoogle: () => Promise<void>
+  sendPasswordReset: (email: string) => Promise<void>
   signOut: () => Promise<void>
 }
 
@@ -155,11 +158,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       orgId: ORG_ID,
       signIn: async (email, password) => {
         if (!auth) throw new Error('Firebase is not configured for this build.')
-        await signInWithEmailAndPassword(auth, email, password)
+        await withAuthTimeout(
+          signInWithEmailAndPassword(auth, email, password),
+          20_000,
+          'Email and password sign-in timed out. Check your connection and try again.',
+        )
       },
       signInWithGoogle: async () => {
         if (!auth) throw new Error('Firebase is not configured for this build.')
         await googleSignIn(auth)
+      },
+      sendPasswordReset: async (email) => {
+        if (!auth) throw new Error('Firebase is not configured for this build.')
+        await withAuthTimeout(
+          sendDeskPasswordReset(auth, email),
+          20_000,
+          'Sending the password email timed out. Check your connection and try again.',
+        )
       },
       signOut: async () => {
         if (auth) await firebaseSignOut(auth)
