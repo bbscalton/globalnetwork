@@ -153,7 +153,7 @@ export function Er7206LocalDesk({ customers }: { customers: Customer[] }) {
           <h1>ER7206 · local users</h1>
           <p className="muted">
             Read-only sync from the VPS connector (<code>/opt/gn-er7206-connector</code>) over WireGuard to the
-            router&apos;s Luci User Manager. Beside Omada Open API / Legacy Omada ER7206.
+            router&apos;s Luci User Manager. Customer access is managed on this page.
           </p>
         </div>
         <button className="btn" type="button" disabled={busy} onClick={() => void refresh()}>
