@@ -38,6 +38,99 @@ class GnApi {
     await _auth.createUserWithEmailAndPassword(email: email, password: password);
   }
 
+  Future<void> sendPasswordReset(String email) {
+    return _auth.sendPasswordResetEmail(email: email.trim());
+  }
+
+  bool get hasPasswordProvider =>
+      user?.providerData.any((row) => row.providerId == 'password') ?? false;
+
+  bool get hasGoogleProvider =>
+      user?.providerData.any((row) => row.providerId == 'google.com') ?? false;
+
+  Future<void> _reauthGoogle(User user) async {
+    if (kIsWeb) {
+      final provider = GoogleAuthProvider()
+        ..addScope('email')
+        ..setCustomParameters({'prompt': 'select_account'});
+      await user.reauthenticateWithPopup(provider);
+      return;
+    }
+    final account = await _googleClient.signIn();
+    if (account == null) {
+      throw Exception('Google sign-in was cancelled.');
+    }
+    final tokens = await account.authentication;
+    final idToken = tokens.idToken;
+    if (idToken == null || idToken.isEmpty) {
+      throw Exception('Google did not return an ID token. Try again.');
+    }
+    await user.reauthenticateWithCredential(
+      GoogleAuthProvider.credential(idToken: idToken, accessToken: tokens.accessToken),
+    );
+  }
+
+  Future<String> setOrChangePassword({
+    required String newPassword,
+    String? currentPassword,
+  }) async {
+    final current = _auth.currentUser;
+    if (current == null) throw Exception('Sign in first.');
+    if (newPassword.length < 6) {
+      throw Exception('Choose a password with at least 6 characters.');
+    }
+    await current.reload();
+    final user = _auth.currentUser;
+    if (user == null) throw Exception('Sign in first.');
+    final email = (user.email ?? '').trim();
+    if (email.isEmpty) {
+      throw Exception('This account has no email address, so a password cannot be added.');
+    }
+
+    Future<String> apply() async {
+      if (hasPasswordProvider) {
+        if (currentPassword != null && currentPassword.isNotEmpty) {
+          await user.reauthenticateWithCredential(
+            EmailAuthProvider.credential(email: email, password: currentPassword),
+          );
+        }
+        await user.updatePassword(newPassword);
+        return 'changed';
+      }
+      await user.linkWithCredential(
+        EmailAuthProvider.credential(email: email, password: newPassword),
+      );
+      return 'set';
+    }
+
+    try {
+      final result = await apply();
+      await user.reload();
+      return result;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'provider-already-linked') {
+        await user.updatePassword(newPassword);
+        await user.reload();
+        return 'changed';
+      }
+      if (e.code == 'requires-recent-login') {
+        if (hasPasswordProvider && currentPassword != null && currentPassword.isNotEmpty) {
+          await user.reauthenticateWithCredential(
+            EmailAuthProvider.credential(email: email, password: currentPassword),
+          );
+        } else if (hasGoogleProvider) {
+          await _reauthGoogle(user);
+        } else {
+          rethrow;
+        }
+        final result = await apply();
+        await user.reload();
+        return result;
+      }
+      rethrow;
+    }
+  }
+
   Future<void> signInWithGoogle() async {
     if (kIsWeb) {
       final provider = GoogleAuthProvider()
